@@ -1,0 +1,10 @@
+@import "tailwindcss";
+
+:root {
+  --bg-primary: #0A0E1A;
+  --bg-card:    #0F1629;
+  --accent:     #00F5D4;   /* teal — safe/scanned */
+  --accent2:    #7B61FF;   /* purple — medium risk */
+  --accent3:    #FF5470;   /* red — critical */
+  --warn:       #FFB84C;   /* amber — high risk */
+}

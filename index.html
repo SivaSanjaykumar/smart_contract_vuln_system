@@ -1,0 +1,704 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>VulnScan — Smart Contract Analyzer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0b0f;
+    --bg2: #111318;
+    --bg3: #181b22;
+    --bg4: #1e2230;
+    --border: rgba(255,255,255,0.07);
+    --border2: rgba(255,255,255,0.13);
+    --text: #e8eaf0;
+    --text2: #8b90a0;
+    --text3: #555a6b;
+    --accent: #00e5a0;
+    --accent2: #00b87a;
+    --accent-dim: rgba(0,229,160,0.08);
+    --accent-glow: rgba(0,229,160,0.15);
+    --red: #ff4d6a;
+    --red-dim: rgba(255,77,106,0.1);
+    --orange: #ff8c42;
+    --orange-dim: rgba(255,140,66,0.1);
+    --blue: #4d9fff;
+    --blue-dim: rgba(77,159,255,0.1);
+    --yellow: #ffd166;
+    --yellow-dim: rgba(255,209,102,0.1);
+    --mono: 'Space Mono', monospace;
+    --sans: 'DM Sans', sans-serif;
+    --radius: 12px;
+    --radius-sm: 8px;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(var(--border) 1px, transparent 1px),
+      linear-gradient(90deg, var(--border) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+  body::after {
+    content: '';
+    position: fixed;
+    top: -200px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 700px;
+    height: 500px;
+    background: radial-gradient(ellipse, rgba(0,229,160,0.06) 0%, transparent 70%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .wrap {
+    position: relative;
+    z-index: 1;
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 0 24px;
+  }
+
+  /* ── Header ── */
+  header { padding: 32px 0 0; display: flex; align-items: center; justify-content: space-between; }
+  .logo { display: flex; align-items: center; gap: 10px; }
+  .logo-icon {
+    width: 32px; height: 32px;
+    border: 1.5px solid var(--accent);
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .logo-icon svg { width: 16px; height: 16px; }
+  .logo-text { font-family: var(--mono); font-size: 15px; font-weight: 700; color: var(--text); letter-spacing: -0.02em; }
+  .logo-text span { color: var(--accent); }
+  .api-status {
+    display: flex; align-items: center; gap: 7px;
+    font-family: var(--mono); font-size: 11px; color: var(--text3);
+    background: var(--bg2); border: 1px solid var(--border);
+    padding: 6px 12px; border-radius: 999px;
+    cursor: pointer; transition: border-color 0.2s;
+  }
+  .api-status:hover { border-color: var(--border2); }
+  .status-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--text3); transition: background 0.3s; }
+  .status-dot.online  { background: var(--accent); box-shadow: 0 0 6px var(--accent); }
+  .status-dot.offline { background: var(--red); }
+
+  /* ── Hero ── */
+  .hero { padding: 64px 0 40px; text-align: center; }
+  .hero-badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: var(--accent-dim); border: 1px solid rgba(0,229,160,0.2);
+    border-radius: 999px; padding: 5px 14px;
+    font-family: var(--mono); font-size: 11px; color: var(--accent);
+    margin-bottom: 24px; letter-spacing: 0.05em;
+  }
+  .hero h1 {
+    font-family: var(--mono); font-size: clamp(28px,5vw,46px);
+    font-weight: 700; line-height: 1.15; letter-spacing: -0.03em;
+    color: var(--text); margin-bottom: 16px;
+  }
+  .hero h1 em { font-style: normal; color: var(--accent); }
+  .hero p { font-size: 16px; color: var(--text2); max-width: 480px; margin: 0 auto; line-height: 1.6; font-weight: 300; }
+
+  /* ── Upload Zone ── */
+  .upload-section { margin-bottom: 32px; }
+  .upload-zone {
+    border: 1.5px dashed var(--border2);
+    border-radius: var(--radius);
+    background: var(--bg2);
+    padding: 48px 32px; text-align: center;
+    cursor: pointer; transition: all 0.25s;
+    position: relative; overflow: hidden;
+  }
+  .upload-zone::before {
+    content: ''; position: absolute; inset: 0;
+    background: radial-gradient(ellipse at 50% 0%, rgba(0,229,160,0.04) 0%, transparent 60%);
+    opacity: 0; transition: opacity 0.3s;
+  }
+  .upload-zone:hover { border-color: var(--accent); }
+  .upload-zone:hover::before { opacity: 1; }
+  .upload-zone.drag-over { border-color: var(--accent); background: var(--accent-dim); }
+  .upload-zone.drag-over::before { opacity: 1; }
+  .upload-zone.has-file { border-style: solid; border-color: var(--accent); background: var(--accent-dim); }
+  .upload-icon {
+    width: 52px; height: 52px; border: 1.5px solid var(--border2);
+    border-radius: 14px; display: flex; align-items: center; justify-content: center;
+    margin: 0 auto 16px; transition: border-color 0.2s;
+  }
+  .upload-zone:hover .upload-icon,
+  .upload-zone.has-file .upload-icon { border-color: var(--accent); }
+  .upload-icon svg { width: 22px; height: 22px; color: var(--text2); transition: color 0.2s; }
+  .upload-zone:hover .upload-icon svg,
+  .upload-zone.has-file .upload-icon svg { color: var(--accent); }
+  .upload-title { font-size: 15px; font-weight: 500; color: var(--text); margin-bottom: 6px; }
+  .upload-sub   { font-size: 13px; color: var(--text3); font-family: var(--mono); }
+  .file-chip {
+    display: inline-flex; align-items: center; gap: 8px;
+    background: var(--bg3); border: 1px solid var(--accent);
+    border-radius: var(--radius-sm); padding: 8px 14px;
+    font-family: var(--mono); font-size: 12px; color: var(--accent); margin-top: 12px;
+  }
+  .file-chip button {
+    background: none; border: none; color: var(--accent2);
+    cursor: pointer; font-size: 14px; line-height: 1; padding: 0 0 0 4px;
+    opacity: 0.7; transition: opacity 0.2s;
+  }
+  .file-chip button:hover { opacity: 1; }
+  .scan-btn {
+    width: 100%; padding: 16px;
+    background: var(--accent); color: #000;
+    border: none; border-radius: var(--radius);
+    font-family: var(--mono); font-size: 14px; font-weight: 700;
+    cursor: pointer; letter-spacing: 0.04em; transition: all 0.2s;
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+    position: relative; overflow: hidden;
+  }
+  .scan-btn:hover:not(:disabled) { background: #00f2aa; transform: translateY(-1px); box-shadow: 0 8px 32px rgba(0,229,160,0.25); }
+  .scan-btn:active:not(:disabled) { transform: translateY(0); }
+  .scan-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; box-shadow: none; }
+  .scan-btn.loading { pointer-events: none; }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .spinner { width: 16px; height: 16px; border: 2px solid rgba(0,0,0,0.2); border-top-color: #000; border-radius: 50%; animation: spin 0.7s linear infinite; }
+
+  /* ── Results ── */
+  @keyframes fadeUp { from { opacity:0; transform:translateY(16px); } to { opacity:1; transform:translateY(0); } }
+  .results { animation: fadeUp 0.4s ease; margin-bottom: 40px; }
+
+  /* Summary card */
+  .result-main { border-radius: var(--radius); border: 1px solid var(--border2); overflow: hidden; margin-bottom: 16px; }
+  .result-header {
+    padding: 20px 24px; display: flex; align-items: center;
+    justify-content: space-between; border-bottom: 1px solid var(--border);
+    flex-wrap: wrap; gap: 12px;
+  }
+  .result-header-left { display: flex; align-items: center; gap: 14px; }
+  .risk-icon { width: 44px; height: 44px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 20px; flex-shrink: 0; }
+  .vuln-name { font-family: var(--mono); font-size: 18px; font-weight: 700; letter-spacing: -0.02em; text-transform: uppercase; }
+  .vuln-file { font-family: var(--mono); font-size: 11px; color: var(--text3); margin-top: 3px; }
+  .risk-badge { padding: 6px 14px; border-radius: 999px; font-family: var(--mono); font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+
+  .result-body { background: var(--bg2); padding: 20px 24px; display: grid; grid-template-columns: repeat(3,1fr); gap: 16px; }
+  @media (max-width: 600px) { .result-body { grid-template-columns: 1fr; } }
+  .stat-label { font-family: var(--mono); font-size: 10px; color: var(--text3); letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 6px; }
+  .stat-value { font-size: 22px; font-weight: 600; color: var(--text); line-height: 1; }
+  .stat-sub   { font-family: var(--mono); font-size: 11px; color: var(--text3); margin-top: 4px; }
+  .conf-track { height: 4px; background: var(--bg4); border-radius: 2px; margin-top: 10px; overflow: hidden; }
+  .conf-fill  { height: 100%; border-radius: 2px; background: var(--accent); transition: width 1s cubic-bezier(0.4,0,0.2,1); }
+
+  /* ── Multi-vuln table ── */
+  .vuln-table-wrap {
+    background: var(--bg2); border: 1px solid var(--border);
+    border-radius: var(--radius); overflow: hidden; margin-bottom: 16px;
+  }
+  .vuln-table-header {
+    padding: 14px 18px; border-bottom: 1px solid var(--border);
+    font-family: var(--mono); font-size: 11px; color: var(--text3);
+    letter-spacing: 0.08em; text-transform: uppercase;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .vuln-table-header svg { width: 13px; height: 13px; }
+  .vuln-row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 18px; border-bottom: 1px solid var(--border);
+    transition: background 0.15s;
+    gap: 12px;
+  }
+  .vuln-row:last-child { border-bottom: none; }
+  .vuln-row:hover { background: var(--bg3); }
+  .vuln-row-left { display: flex; align-items: center; gap: 12px; }
+  .vuln-sev-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .vuln-row-name { font-family: var(--mono); font-size: 13px; color: var(--text); text-transform: uppercase; letter-spacing: 0.02em; }
+  .vuln-row-desc { font-size: 12px; color: var(--text3); margin-top: 2px; }
+  .sev-pill { font-family: var(--mono); font-size: 10px; padding: 3px 9px; border-radius: 5px; font-weight: 700; letter-spacing: 0.05em; white-space: nowrap; }
+  .sev-CRITICAL { background: var(--red-dim);    color: var(--red);    }
+  .sev-HIGH     { background: var(--orange-dim);  color: var(--orange); }
+  .sev-MEDIUM   { background: var(--blue-dim);    color: var(--blue);   }
+  .sev-LOW      { background: var(--yellow-dim);  color: var(--yellow); }
+  .sev-SAFE     { background: var(--accent-dim);  color: var(--accent); }
+  .dot-CRITICAL { background: var(--red);    }
+  .dot-HIGH     { background: var(--orange); }
+  .dot-MEDIUM   { background: var(--blue);   }
+  .dot-LOW      { background: var(--yellow); }
+  .dot-SAFE     { background: var(--accent); }
+
+  /* ── Two-col grid ── */
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 640px) { .grid2 { grid-template-columns: 1fr; } }
+  .panel { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+  .panel-header { padding: 14px 18px; border-bottom: 1px solid var(--border); font-family: var(--mono); font-size: 11px; color: var(--text3); letter-spacing: 0.08em; text-transform: uppercase; display: flex; align-items: center; gap: 8px; }
+  .panel-header svg { width: 13px; height: 13px; }
+
+  /* AI Predictions */
+  .pred-list { padding: 14px 18px; display: flex; flex-direction: column; gap: 10px; }
+  .pred-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 5px; }
+  .pred-label { font-family: var(--mono); font-size: 12px; color: var(--text2); text-transform: uppercase; letter-spacing: 0.03em; }
+  .pred-pct   { font-family: var(--mono); font-size: 12px; font-weight: 700; color: var(--text); }
+  .pred-bar   { height: 3px; background: var(--bg4); border-radius: 2px; overflow: hidden; }
+  .pred-bar-fill { height: 100%; border-radius: 2px; transition: width 1s cubic-bezier(0.4,0,0.2,1); }
+
+  /* Slither Detectors */
+  .detector-list { padding: 12px 18px; display: flex; flex-direction: column; gap: 8px; }
+  .detector-item { background: var(--bg3); border-radius: var(--radius-sm); padding: 10px 12px; display: flex; align-items: flex-start; gap: 10px; }
+  .detector-check { font-family: var(--mono); font-size: 11px; color: var(--accent); font-weight: 700; min-width: fit-content; margin-top: 1px; }
+  .detector-desc  { font-size: 12px; color: var(--text2); line-height: 1.5; }
+  .impact-pill { font-family: var(--mono); font-size: 10px; padding: 2px 7px; border-radius: 4px; font-weight: 700; letter-spacing: 0.04em; flex-shrink: 0; margin-left: auto; }
+  .impact-High          { background: var(--red-dim);    color: var(--red);    }
+  .impact-Medium        { background: var(--orange-dim);  color: var(--orange); }
+  .impact-Low           { background: var(--yellow-dim);  color: var(--yellow); }
+  .impact-Informational { background: var(--blue-dim);    color: var(--blue);   }
+  .no-detectors { padding: 24px 18px; text-align: center; font-family: var(--mono); font-size: 12px; color: var(--text3); }
+
+  /* Error */
+  .error-box { background: var(--red-dim); border: 1px solid rgba(255,77,106,0.3); border-radius: var(--radius); padding: 16px 20px; display: flex; align-items: center; gap: 12px; font-size: 14px; color: var(--red); margin-bottom: 16px; animation: fadeUp 0.3s ease; }
+  .error-box svg { width: 18px; height: 18px; flex-shrink: 0; }
+
+  /* Risk colour maps */
+  .risk-CRITICAL { color: var(--red);    background: var(--red-dim);    border-color: rgba(255,77,106,0.3); }
+  .risk-HIGH     { color: var(--orange); background: var(--orange-dim);  border-color: rgba(255,140,66,0.3); }
+  .risk-MEDIUM   { color: var(--blue);   background: var(--blue-dim);    border-color: rgba(77,159,255,0.3); }
+  .risk-LOW      { color: var(--yellow); background: var(--yellow-dim);  border-color: rgba(255,209,102,0.3); }
+  .risk-SAFE     { color: var(--accent); background: var(--accent-dim);  border-color: rgba(0,229,160,0.3); }
+  .risk-bg-CRITICAL { background: var(--red-dim);   }
+  .risk-bg-HIGH     { background: var(--orange-dim); }
+  .risk-bg-MEDIUM   { background: var(--blue-dim);   }
+  .risk-bg-LOW      { background: var(--yellow-dim); }
+  .risk-bg-SAFE     { background: var(--accent-dim); }
+
+  /* Footer */
+  footer { text-align: center; padding: 32px 0 40px; font-family: var(--mono); font-size: 11px; color: var(--text3); border-top: 1px solid var(--border); }
+
+  /* Config modal */
+  .modal-bg { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 100; align-items: center; justify-content: center; }
+  .modal-bg.open { display: flex; }
+  .modal { background: var(--bg2); border: 1px solid var(--border2); border-radius: var(--radius); padding: 28px; width: 360px; max-width: 90vw; }
+  .modal h3 { font-family: var(--mono); font-size: 14px; font-weight: 700; margin-bottom: 18px; color: var(--text); }
+  .modal label { font-family: var(--mono); font-size: 11px; color: var(--text3); display: block; margin-bottom: 6px; letter-spacing: 0.06em; }
+  .modal input { width: 100%; background: var(--bg3); border: 1px solid var(--border2); border-radius: var(--radius-sm); padding: 10px 14px; color: var(--text); font-family: var(--mono); font-size: 13px; outline: none; transition: border-color 0.2s; margin-bottom: 16px; }
+  .modal input:focus { border-color: var(--accent); }
+  .modal-actions { display: flex; gap: 10px; justify-content: flex-end; }
+  .btn-secondary { padding: 9px 18px; background: none; border: 1px solid var(--border2); border-radius: var(--radius-sm); color: var(--text2); font-family: var(--mono); font-size: 12px; cursor: pointer; transition: all 0.2s; }
+  .btn-secondary:hover { border-color: var(--accent); color: var(--accent); }
+  .btn-primary { padding: 9px 18px; background: var(--accent); border: none; border-radius: var(--radius-sm); color: #000; font-family: var(--mono); font-size: 12px; font-weight: 700; cursor: pointer; transition: all 0.2s; }
+  .btn-primary:hover { background: #00f2aa; }
+
+  input[type="file"] { display: none; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <!-- Header -->
+  <header>
+    <div class="logo">
+      <div class="logo-icon">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" style="color:var(--accent)">
+          <path d="M8 1L14 4.5V11.5L8 15L2 11.5V4.5L8 1Z"/>
+          <path d="M8 5L8 8M8 10.5L8 11" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <span class="logo-text">Vuln<span>Scan</span></span>
+    </div>
+    <button class="api-status" onclick="openConfig()">
+      <span class="status-dot" id="statusDot"></span>
+      <span id="statusText">api: localhost:5000</span>
+    </button>
+  </header>
+
+  <!-- Hero -->
+  <div class="hero">
+    <div class="hero-badge">
+      <svg width="10" height="10" viewBox="0 0 10 10" fill="currentColor"><circle cx="5" cy="5" r="5"/></svg>
+      AI + SLITHER HYBRID · MULTI-VULNERABILITY
+    </div>
+    <h1>Detect vulnerabilities<br>in <em>smart contracts</em></h1>
+    <p>Upload a Solidity file and get instant multi-vulnerability classification powered by your fine-tuned model and Slither static analysis.</p>
+  </div>
+
+  <!-- Upload -->
+  <div class="upload-section">
+    <input type="file" id="fileInput" accept=".sol" onchange="handleFile(this.files[0])">
+    <div class="upload-zone" id="dropZone"
+         onclick="document.getElementById('fileInput').click()"
+         ondragover="onDragOver(event)"
+         ondragleave="onDragLeave(event)"
+         ondrop="onDrop(event)">
+      <div class="upload-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+          <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/>
+          <polyline points="14 2 14 8 20 8"/>
+          <line x1="12" y1="18" x2="12" y2="12"/>
+          <polyline points="9 15 12 12 15 15"/>
+        </svg>
+      </div>
+      <div class="upload-title" id="uploadTitle">Drop your .sol file here</div>
+      <div class="upload-sub"   id="uploadSub">or click to browse</div>
+      <div id="fileChip" style="display:none">
+        <div class="file-chip">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+          <span id="fileName"></span>
+          <button onclick="clearFile(event)">×</button>
+        </div>
+      </div>
+    </div>
+    <div style="height:12px;"></div>
+    <button class="scan-btn" id="scanBtn" onclick="runAnalysis()" disabled>
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+      </svg>
+      ANALYZE CONTRACT
+    </button>
+  </div>
+
+  <!-- Error -->
+  <div id="errorBox" style="display:none" class="error-box">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+    </svg>
+    <span id="errorMsg">Error connecting to API</span>
+  </div>
+
+  <!-- Results -->
+  <div id="results" class="results" style="display:none"></div>
+</div>
+
+<!-- Config Modal -->
+<div class="modal-bg" id="modalBg" onclick="closeConfig(event)">
+  <div class="modal">
+    <h3>// API CONFIGURATION</h3>
+    <label>BACKEND URL</label>
+    <input type="text" id="apiUrlInput" placeholder="http://localhost:5000">
+    <div class="modal-actions">
+      <button class="btn-secondary" onclick="document.getElementById('modalBg').classList.remove('open')">Cancel</button>
+      <button class="btn-primary"   onclick="saveConfig()">Save</button>
+    </div>
+  </div>
+</div>
+
+<footer>
+  <div class="wrap">vulnscan v2.0 — multi-vulnerability · fine-tuned model + slither hybrid — connect backend at localhost:5000</div>
+</footer>
+
+<script>
+let selectedFile = null;
+let API_URL = localStorage.getItem('vulnscan_api') || 'http://localhost:5000';
+
+// ── Lookup tables ────────────────────────────────────────────
+const RISK_ICONS = {
+  CRITICAL: { emoji: '🔴', label: 'CRITICAL RISK' },
+  HIGH:     { emoji: '🟠', label: 'HIGH RISK'     },
+  MEDIUM:   { emoji: '🟡', label: 'MEDIUM RISK'   },
+  LOW:      { emoji: '🟢', label: 'LOW RISK'       },
+  SAFE:     { emoji: '✅', label: 'SAFE'            },
+};
+
+const VULN_DESC = {
+  reentrancy:                "A malicious contract can re-enter a function before first execution completes, draining funds.",
+  arithmetic:                "Integer overflow / underflow can cause unexpected math results and fund mismanagement.",
+  access_control:            "Insufficient guards allow unauthorised callers to invoke sensitive functions.",
+  bad_randomness:            "Predictable on-chain randomness can be exploited by miners or front-runners.",
+  denial_of_service:         "Attackers can permanently block execution by exploiting gas limits or revert loops.",
+  front_running:             "Transaction ordering manipulation allows attackers to profit from pending transactions.",
+  time_manipulation:         "Block timestamp dependence can be manipulated by miners within a narrow window.",
+  unchecked_low_level_calls: "Return values of low-level calls are ignored, silently swallowing failures.",
+  safe:                      "No critical vulnerabilities detected by static analysis or AI classification.",
+};
+
+const BAR_COLORS = ['var(--accent)', '#4d9fff', '#ff8c42', '#ffd166', '#b57bee'];
+
+// ── Health check ─────────────────────────────────────────────
+async function checkHealth() {
+  try {
+    const r = await fetch(`${API_URL}/health`, { signal: AbortSignal.timeout(3000) });
+    const ok = r.ok;
+    document.getElementById('statusDot').className  = 'status-dot ' + (ok ? 'online' : 'offline');
+    document.getElementById('statusText').textContent = ok ? 'api: connected' : 'api: error';
+  } catch {
+    document.getElementById('statusDot').className  = 'status-dot offline';
+    document.getElementById('statusText').textContent = 'api: offline';
+  }
+}
+checkHealth();
+setInterval(checkHealth, 10000);
+
+// ── File handling ────────────────────────────────────────────
+function handleFile(file) {
+  if (!file) return;
+  selectedFile = file;
+  document.getElementById('dropZone').classList.add('has-file');
+  document.getElementById('uploadTitle').textContent = 'File ready to scan';
+  document.getElementById('uploadSub').textContent   = `${(file.size/1024).toFixed(1)} KB`;
+  document.getElementById('fileName').textContent    = file.name;
+  document.getElementById('fileChip').style.display  = 'block';
+  document.getElementById('scanBtn').disabled        = false;
+  document.getElementById('errorBox').style.display  = 'none';
+  document.getElementById('results').style.display   = 'none';
+}
+
+function clearFile(e) {
+  e.stopPropagation();
+  selectedFile = null;
+  document.getElementById('fileInput').value         = '';
+  document.getElementById('dropZone').classList.remove('has-file');
+  document.getElementById('uploadTitle').textContent = 'Drop your .sol file here';
+  document.getElementById('uploadSub').textContent   = 'or click to browse';
+  document.getElementById('fileChip').style.display  = 'none';
+  document.getElementById('scanBtn').disabled        = true;
+  document.getElementById('results').style.display   = 'none';
+  document.getElementById('errorBox').style.display  = 'none';
+}
+
+function onDragOver(e) { e.preventDefault(); document.getElementById('dropZone').classList.add('drag-over'); }
+function onDragLeave()  { document.getElementById('dropZone').classList.remove('drag-over'); }
+function onDrop(e) {
+  e.preventDefault();
+  document.getElementById('dropZone').classList.remove('drag-over');
+  const file = e.dataTransfer.files[0];
+  if (file && file.name.endsWith('.sol')) handleFile(file);
+}
+
+// ── Analyze ──────────────────────────────────────────────────
+async function runAnalysis() {
+  if (!selectedFile) return;
+  const btn = document.getElementById('scanBtn');
+  btn.disabled = true;
+  btn.classList.add('loading');
+  btn.innerHTML = '<div class="spinner"></div> ANALYZING…';
+  document.getElementById('errorBox').style.display = 'none';
+  document.getElementById('results').style.display  = 'none';
+
+  const body = new FormData();
+  body.append('file', selectedFile);
+
+  try {
+    const res = await fetch(`${API_URL}/analyze`, {
+      method: 'POST', body,
+      signal: AbortSignal.timeout(90000),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ error: 'Server error' }));
+      throw new Error(err.error || `HTTP ${res.status}`);
+    }
+    renderResults(await res.json());
+  } catch (err) {
+    showError(err.message || 'Failed to connect. Is hybrid_analyzer.py running?');
+  } finally {
+    btn.disabled = false;
+    btn.classList.remove('loading');
+    btn.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg> ANALYZE CONTRACT`;
+  }
+}
+
+function showError(msg) {
+  document.getElementById('errorMsg').textContent   = msg;
+  document.getElementById('errorBox').style.display = 'flex';
+}
+
+// ── Render results ───────────────────────────────────────────
+function renderResults(d) {
+  const risk     = d.risk_level || 'SAFE';
+  const ri       = RISK_ICONS[risk] || RISK_ICONS.SAFE;
+  const vulns    = d.vulnerabilities || [{ label: d.final_prediction || 'safe', severity: risk }];
+  const topPreds = (d.top_predictions || []).slice(0, 5);
+  const dets     = d.slither_detectors || [];
+  const isSafe   = vulns.length === 1 && vulns[0].label === 'safe';
+
+  // ── Summary header
+  const primaryLabel = vulns[0]?.label || 'safe';
+  const summaryHtml = `
+    <div class="result-main">
+      <div class="result-header risk-bg-${risk}">
+        <div class="result-header-left">
+          <div class="risk-icon risk-bg-${risk}">${ri.emoji}</div>
+          <div>
+            <div class="vuln-name risk-${risk}">
+              ${isSafe ? 'NO VULNERABILITIES' : `${vulns.length} VULN${vulns.length > 1 ? 'S' : ''} DETECTED`}
+            </div>
+            <div class="vuln-file">${d.filename || 'contract.sol'} · ${d.contract_lines || '?'} lines</div>
+          </div>
+        </div>
+        <div class="risk-badge risk-${risk}">${ri.label}</div>
+      </div>
+      <div class="result-body">
+        <div class="stat-item">
+          <div class="stat-label">AI Confidence</div>
+          <div class="stat-value">${d.confidence}%</div>
+          <div class="conf-track"><div class="conf-fill" style="width:0%" data-width="${d.confidence}%"></div></div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-label">Decided By</div>
+          <div class="stat-value" style="font-size:16px;font-family:var(--mono)">${d.decision_by}</div>
+          <div class="stat-sub">${decisionSubtext(d.decision_by)}</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-label">Detectors Fired</div>
+          <div class="stat-value">${dets.length}</div>
+          <div class="stat-sub">slither checks</div>
+        </div>
+      </div>
+    </div>
+  `;
+
+  // ── Multi-vuln table (hidden when safe)
+  const vulnTableHtml = !isSafe ? `
+    <div class="vuln-table-wrap">
+      <div class="vuln-table-header">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+        </svg>
+        DETECTED VULNERABILITIES (${vulns.length})
+      </div>
+      ${vulns.map(v => {
+        const sev  = v.severity || 'MEDIUM';
+        const desc = VULN_DESC[v.label] || '';
+        return `
+          <div class="vuln-row">
+            <div class="vuln-row-left">
+              <div class="vuln-sev-dot dot-${sev}"></div>
+              <div>
+                <div class="vuln-row-name">${v.label.replace(/_/g,' ')}</div>
+                ${desc ? `<div class="vuln-row-desc">${desc}</div>` : ''}
+              </div>
+            </div>
+            <span class="sev-pill sev-${sev}">${sev}</span>
+          </div>
+        `;
+      }).join('')}
+    </div>
+  ` : `
+    <div class="vuln-table-wrap">
+      <div class="vuln-table-header">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+        </svg>
+        VULNERABILITY SCAN
+      </div>
+      <div class="vuln-row">
+        <div class="vuln-row-left">
+          <div class="vuln-sev-dot dot-SAFE"></div>
+          <div>
+            <div class="vuln-row-name">SAFE</div>
+            <div class="vuln-row-desc">${VULN_DESC.safe}</div>
+          </div>
+        </div>
+        <span class="sev-pill sev-SAFE">SAFE</span>
+      </div>
+    </div>
+  `;
+
+  // ── AI predictions panel
+  const predsHtml = topPreds.length ? topPreds.map((p, i) => {
+    const pct = Math.round(p.confidence * 100);
+    return `
+      <div class="pred-item">
+        <div class="pred-top">
+          <span class="pred-label">${p.label.replace(/_/g,' ')}</span>
+          <span class="pred-pct">${pct}%</span>
+        </div>
+        <div class="pred-bar">
+          <div class="pred-bar-fill" style="width:0%;background:${BAR_COLORS[i]}" data-width="${pct}%"></div>
+        </div>
+      </div>
+    `;
+  }).join('') : '<div class="no-detectors">No predictions available</div>';
+
+  // ── Slither detectors panel
+  const detsHtml = dets.length ? dets.map(det => `
+    <div class="detector-item">
+      <span class="detector-check">${det.check}</span>
+      ${det.description
+        ? `<span class="detector-desc">${det.description.slice(0,130)}${det.description.length > 130 ? '…' : ''}</span>`
+        : ''}
+      ${det.impact
+        ? `<span class="impact-pill impact-${det.impact}">${det.impact}</span>`
+        : ''}
+    </div>
+  `).join('') : '<div class="no-detectors">No high-severity detectors fired</div>';
+
+  const html = summaryHtml + vulnTableHtml + `
+    <div class="grid2">
+      <div class="panel">
+        <div class="panel-header">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+          AI PREDICTIONS (TOP ${topPreds.length})
+        </div>
+        <div class="pred-list">${predsHtml}</div>
+      </div>
+      <div class="panel">
+        <div class="panel-header">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>
+          SLITHER DETECTORS (${dets.length})
+        </div>
+        <div class="detector-list">${detsHtml}</div>
+      </div>
+    </div>
+  `;
+
+  const el = document.getElementById('results');
+  el.innerHTML    = html;
+  el.style.display = 'block';
+  el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+  // Animate bars after paint
+  requestAnimationFrame(() => {
+    setTimeout(() => {
+      document.querySelectorAll('[data-width]').forEach(el => {
+        el.style.width = el.getAttribute('data-width');
+      });
+    }, 100);
+  });
+}
+
+function decisionSubtext(src) {
+  const map = {
+    AI:               'model classification',
+    SLITHER:          'static analysis',
+    SLITHER_SAFE:     'no detectors found',
+    HYBRID:           'ai + slither combined',
+    AI_TOP3:          'top-3 ai prediction',
+    AI_LOW_CONFIDENCE:'low-confidence fallback',
+  };
+  return map[src] || src;
+}
+
+// ── Config modal ─────────────────────────────────────────────
+function openConfig() {
+  document.getElementById('apiUrlInput').value = API_URL;
+  document.getElementById('modalBg').classList.add('open');
+}
+function closeConfig(e) {
+  if (e.target === document.getElementById('modalBg'))
+    document.getElementById('modalBg').classList.remove('open');
+}
+function saveConfig() {
+  const val = document.getElementById('apiUrlInput').value.trim().replace(/\/$/, '');
+  if (val) {
+    API_URL = val;
+    localStorage.setItem('vulnscan_api', val);
+    document.getElementById('statusText').textContent =
+      `api: ${val.replace(/https?:\/\//,'').split('/')[0]}`;
+  }
+  document.getElementById('modalBg').classList.remove('open');
+  checkHealth();
+}
+</script>
+</body>
+</html>

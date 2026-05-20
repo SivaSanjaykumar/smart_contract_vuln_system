@@ -1,0 +1,47 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+*.egg-info/
+dist/
+build/
+.env
+venv/
+env/
+
+# Model files (large binary files)
+1000_sample/
+saved_model/
+*.bin
+*.pt
+*.pth
+*.safetensors
+*.ckpt
+*.h5
+
+# Node
+node_modules/
+npm-debug.log*
+package-lock.json
+
+# Dataset / Results
+results/
+smartbugs-curated/
+smartbugs-wild/
+SolidiFI-benchmark/
+smart_contract_dataset.csv
+
+# Uploads
+static_analysis/uploads/
+
+# VS Code
+.vscode/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
