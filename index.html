@@ -620,6 +620,9 @@ function renderResults(d) {
     `;
   }).join('') : '<div class="no-detectors">No predictions available</div>';
 
+  const recommendationHtml = ` <div class="panel" style="margin-top:16px;"> <div class="panel-header"> AI SECURITY RECOMMENDATIONS </div> <div style=" padding:20px; color:var(--text2); line-height:1.8; font-size:13px; white-space:pre-wrap; "> ${ d.recommendation?.summary || 'No recommendation available.' } </div> </div> `;
+
+
   // ── Slither detectors panel
   const detsHtml = dets.length ? dets.map(det => `
     <div class="detector-item">
@@ -650,7 +653,7 @@ function renderResults(d) {
         <div class="detector-list">${detsHtml}</div>
       </div>
     </div>
-  `;
+  `+ recommendationHtml;
 
   const el = document.getElementById('results');
   el.innerHTML    = html;

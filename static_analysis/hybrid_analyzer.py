@@ -3,12 +3,26 @@ import subprocess
 import torch
 import numpy as np
 from transformers import AutoTokenizer, AutoModelForSequenceClassification
+from dotenv import load_dotenv
+import requests
+
+
+
+load_dotenv()
+
+
+
 
 # Paths
 BASE_DIR         = os.path.dirname(os.path.abspath(__file__))
 ROOT_DIR         = os.path.dirname(BASE_DIR)
 SAVED_MODEL_PATH = os.path.join(ROOT_DIR, "1000_sample")
-CONTRACT_PATH    = os.path.join(ROOT_DIR, "sample.sol")
+
+CONTRACT_PATH = os.path.abspath(
+    os.path.join(ROOT_DIR, "sample.sol")
+).replace("\\", "/")
+
+
 
 print("Loading fine-tuned model...")
 tokenizer     = AutoTokenizer.from_pretrained(SAVED_MODEL_PATH)
@@ -75,6 +89,64 @@ SEVERITY_MAP = {
 }
 
 
+
+
+def generate_fix_recommendation(vulnerability):
+
+    prompt = f"""
+    Smart contract vulnerability detected: {vulnerability}
+
+    Give:
+    - explanation
+    - risk
+    - recommended fixes
+    - Solidity best practices
+
+    concise response.
+    """
+
+    try:
+
+        response = requests.post(
+
+            url="https://openrouter.ai/api/v1/chat/completions",
+
+            headers={
+                "Authorization": f"Bearer {os.getenv('OPENROUTER_API_KEY')}",
+                "Content-Type": "application/json"
+            },
+
+            json={
+
+                "model": "deepseek/deepseek-chat",
+
+                "messages": [
+                    {
+                        "role": "user",
+                        "content": prompt
+                    }
+                ]
+            }
+        )
+
+        data = response.json()
+
+        text = data["choices"][0]["message"]["content"]
+
+        return {
+            "summary": text
+        }
+
+    except Exception as e:
+
+        return {
+            "summary": f"API Error: {str(e)}"
+        }
+
+
+
+
+
 def parse_slither_label(slither_output):
     """Check keywords in priority order — first match wins."""
 
@@ -101,20 +173,45 @@ def parse_slither_label(slither_output):
     return None
 
 
+
 def run_slither(contract_path):
+
     print("Running Slither static analysis...")
 
     if not os.path.exists(contract_path):
-        return f"Error: Contract not found at {contract_path}"
+        return "Error: Contract not found"
 
-    result = subprocess.run(
-        ["python", "-m", "slither", contract_path],
-        capture_output=True,
-        text=True
-    )
+    try:
 
-    output = result.stderr if result.stderr else result.stdout
-    return output if output.strip() else "No issues found by Slither."
+        result = subprocess.run(
+            [
+                "python",
+                "-m",
+                "slither",
+                contract_path
+            ],
+            capture_output=True,
+            text=True,
+            timeout=60
+        )
+
+        # IMPORTANT
+        output = result.stdout
+
+        # Debug only
+        if result.stderr:
+            print("Slither stderr:")
+            print(result.stderr[:500])
+
+        if not output.strip():
+            return "No issues found by Slither."
+
+        return output
+
+    except Exception as e:
+        return f"Slither failed: {str(e)}"
+
+
 
 
 def run_codebert(contract_path):
@@ -157,6 +254,9 @@ def combine_results(ai_label, confidence, slither_output, top3):
 
     # If Slither says safe — trust it regardless of AI
     if slither_label == "safe":
+        if confidence >=0.50 and ai_label != "safe":
+            return ai_label, confidence, "AI_OVERRIDE"
+
         return "safe", confidence, "SLITHER_SAFE"
 
     # High AI confidence — trust AI
@@ -191,7 +291,7 @@ def get_risk_level(label, confidence):
 
 
 def generate_report(contract_path, slither_output, final_label,
-                    confidence, top3, decision_source):
+                    confidence, top3, decision_source, recommendation):
 
     risk = get_risk_level(final_label, confidence)
 
@@ -220,7 +320,8 @@ def generate_report(contract_path, slither_output, final_label,
         "risk_level"      : risk,
         "decision_source" : decision_source,
         "top3"            : [(l, round(p*100, 2)) for l, p in top3],
-        "slither"         : slither_output[:2000]
+        "slither"         : slither_output[:2000],
+        "recommendation": recommendation
     }
 
 
@@ -230,10 +331,14 @@ def analyze(contract_path):
     final_label, confidence, decision_source = combine_results(
         ai_label, confidence, slither_output, top3
     )
+    print("FINAL LABEL:", final_label)
+    recommendation = generate_fix_recommendation(final_label)
+    print("RECOMMENDATION:", recommendation)
     report = generate_report(
         contract_path, slither_output,
-        final_label, confidence, top3, decision_source
+        final_label, confidence, top3, decision_source,recommendation
     )
+    report["recommendation"] = recommendation
     return report
 
 

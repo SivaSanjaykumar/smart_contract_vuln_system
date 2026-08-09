@@ -30,6 +30,7 @@ from hybrid_analyzer import (
     run_slither,
     combine_results,
     SEVERITY_MAP,
+    generate_fix_recommendation
 )
 
 app = Flask(__name__)
@@ -72,6 +73,10 @@ def analyze():
 
         # ── Step 4: Map to severity string ──
         severity = SEVERITY_MAP.get(final_label, "MEDIUM")
+        
+        recommendation = generate_fix_recommendation(final_label)
+
+
 
         return jsonify({
             "filename":         file.filename,
@@ -83,6 +88,8 @@ def analyze():
                 {"label": label, "confidence": round(prob, 4)}
                 for label, prob in top3
             ],
+            "recommendation": recommendation,
+            "vulnerabilities": [ { "label": final_label, "severity": severity } ],
             "slither_output":   slither_output[:2000],
             "contract_lines":   len(contract_code.splitlines()),
         })
@@ -117,7 +124,8 @@ def health():
 #  Entry point
 # ─────────────────────────────────────────────
 if __name__ == "__main__":
-    print("\n🚀 Smart Contract Scanner API running at http://localhost:5000\n")
+    port = int(os.environ.get("PORT", 5000))
+    print(f"\n🚀 Smart Contract Scanner API running at http://localhost:{port}\n")
     print("   POST .sol file to /analyze")
     print("   GET  /health  to verify model path\n")
-    app.run(debug=True, port=5000)
+    app.run(debug=False, host="0.0.0.0", port=port)
