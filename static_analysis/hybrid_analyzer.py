@@ -16,7 +16,7 @@ load_dotenv()
 # Paths
 BASE_DIR         = os.path.dirname(os.path.abspath(__file__))
 ROOT_DIR         = os.path.dirname(BASE_DIR)
-SAVED_MODEL_PATH = os.path.join(ROOT_DIR, "1000_sample")
+SAVED_MODEL_PATH = os.environ.get("MODEL_PATH") or os.path.join(ROOT_DIR, "1000_sample")
 
 CONTRACT_PATH = os.path.abspath(
     os.path.join(ROOT_DIR, "sample.sol")
@@ -24,7 +24,7 @@ CONTRACT_PATH = os.path.abspath(
 
 
 
-print("Loading fine-tuned model...")
+print(f"Loading fine-tuned model from: {SAVED_MODEL_PATH}")
 tokenizer     = AutoTokenizer.from_pretrained(SAVED_MODEL_PATH)
 model         = AutoModelForSequenceClassification.from_pretrained(SAVED_MODEL_PATH)
 label_classes = np.load(os.path.join(SAVED_MODEL_PATH, "label_classes.npy"), allow_pickle=True)
